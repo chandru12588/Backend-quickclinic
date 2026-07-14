@@ -1,26 +1,40 @@
-const crypto = require("crypto");
-
 const otpStore = new Map();
 
-const generateOtp = () => Math.floor(1000 + Math.random() * 9000).toString();
+const generateOtp = () =>
+  Math.floor(1000 + Math.random() * 9000).toString();
+
+const OTP_EXPIRY = 5 * 60 * 1000; // 5 minutes
 
 const sendOtp = async (req, res) => {
   try {
     const { mobile } = req.body;
 
-    if (!mobile || mobile.length !== 10) {
-      return res.status(400).json({ success: false, message: "A valid 10-digit mobile number is required" });
+    if (!mobile || !/^\d{10}$/.test(mobile)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid 10-digit mobile number is required",
+      });
     }
 
     const otp = generateOtp();
-    otpStore.set(mobile, { otp, createdAt: Date.now() });
 
-    res.status(200).json({
+    otpStore.set(mobile, {
+      otp,
+      createdAt: Date.now(),
+    });
+
+    return res.status(200).json({
       success: true,
-      message: `OTP sent to ${mobile}. For demo purposes, use ${otp}`,
+      message: "OTP generated successfully",
+      otp, // Demo OTP (Remove this in production)
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error("Send OTP Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to generate OTP",
+    });
   }
 };
 
@@ -29,17 +43,40 @@ const verifyOtp = async (req, res) => {
     const { mobile, otp } = req.body;
 
     if (!mobile || !otp) {
-      return res.status(400).json({ success: false, message: "Mobile number and OTP are required" });
+      return res.status(400).json({
+        success: false,
+        message: "Mobile number and OTP are required",
+      });
     }
 
-    const stored = otpStore.get(mobile);
-    if (!stored || stored.otp !== otp) {
-      return res.status(401).json({ success: false, message: "Invalid OTP" });
+    const storedOtp = otpStore.get(mobile);
+
+    if (!storedOtp) {
+      return res.status(400).json({
+        success: false,
+        message: "OTP not found. Please request a new OTP.",
+      });
+    }
+
+    if (Date.now() - storedOtp.createdAt > OTP_EXPIRY) {
+      otpStore.delete(mobile);
+
+      return res.status(400).json({
+        success: false,
+        message: "OTP has expired. Please request a new OTP.",
+      });
+    }
+
+    if (storedOtp.otp !== otp) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid OTP",
+      });
     }
 
     otpStore.delete(mobile);
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "OTP verified successfully",
       patient: {
@@ -48,8 +85,16 @@ const verifyOtp = async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error("Verify OTP Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "OTP verification failed",
+    });
   }
 };
 
-module.exports = { sendOtp, verifyOtp };
+module.exports = {
+  sendOtp,
+  verifyOtp,
+};

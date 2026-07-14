@@ -1,0 +1,6 @@
+{"_e":"root:init","_t":1784040148116,"format":"v0-jsonl","version":"56.1.19"}
+{"_e":"env:mode","_t":1784040148128,"nodeEnv":"development","babelEnv":"development","mode":"development"}
+{"_e":"env:load","_t":1784040148155,"mode":"development","files":["../..\\..\\.env"],"env":{"JWT_SECRET":"quicklinicsecret","MONGODB_URI":"mongodb+srv://quicklinicadmin:rt71KWJLMT7GSso0@quicklinic-cluster.sacw2jd.mongodb.net/?appName=quicklinic-cluster","PORT":"5000"}}
+{"_e":"devserver:start","_t":1784040152968,"mode":"development","web":true,"baseUrl":"","asyncRoutes":false,"routerRoot":"../..\\..\\app","serverComponents":false,"serverActions":false,"serverRendering":false,"apiRoutes":false,"exporting":false}
+{"_e":"metro:config","_t":1784040164102,"serverRoot":"../..\\..","projectRoot":"../..\\..","exporting":false,"flags":{"autolinkingModuleResolution":false,"serverActions":false,"serverComponents":false,"reactCompiler":false,"optimizeGraph":false,"treeshaking":false,"logbox":false}}
+{"_e":"metro:instantiate","_t":1784040178661,"atlas":false,"workers":8,"host":"::","port":8081}
