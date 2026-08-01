@@ -1,4 +1,21 @@
+const Patient = require("../models/Patient");
+
 const otpStore = new Map();
+
+const listPatients = async (req, res) => {
+  try {
+    const patients = await Patient.find().sort({ createdAt: -1 }).lean();
+    return res.status(200).json({
+      success: true,
+      patients,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
 
 const generateOtp = () =>
   Math.floor(1000 + Math.random() * 9000).toString();
@@ -97,4 +114,5 @@ const verifyOtp = async (req, res) => {
 module.exports = {
   sendOtp,
   verifyOtp,
+  listPatients,
 };

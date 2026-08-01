@@ -1,4 +1,7 @@
 const Admin = require("../models/Admin");
+const Doctor = require("../models/Doctor");
+const Patient = require("../models/Patient");
+const Appointment = require("../models/Appointment");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
@@ -15,6 +18,32 @@ const createDefaultAdmin = async () => {
     });
   } catch (error) {
     console.error("Default admin setup error:", error.message);
+  }
+};
+
+const getDashboardStats = async (req, res) => {
+  try {
+    const [totalDoctors, totalPatients, totalAppointments, pendingApprovals] = await Promise.all([
+      Doctor.countDocuments(),
+      Patient.countDocuments(),
+      Appointment.countDocuments(),
+      Doctor.countDocuments({ status: "pending" }),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      stats: {
+        totalDoctors,
+        totalPatients,
+        totalAppointments,
+        pendingApprovals,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
@@ -149,4 +178,5 @@ module.exports = {
   loginAdmin,
   changePassword,
   resetPassword,
+  getDashboardStats,
 };

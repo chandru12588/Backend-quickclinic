@@ -1,6 +1,52 @@
 const Doctor = require("../models/Doctor");
 const bcrypt = require("bcryptjs");
 
+const listDoctors = async (req, res) => {
+  try {
+    const doctors = await Doctor.find().sort({ createdAt: -1 }).lean();
+    return res.status(200).json({
+      success: true,
+      doctors,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+const updateDoctorStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    const doctor = await Doctor.findByIdAndUpdate(
+      id,
+      { status },
+      { new: true }
+    );
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctor status updated",
+      doctor,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
 const registerDoctor = async (req, res) => {
   try {
     const {
@@ -54,4 +100,6 @@ const registerDoctor = async (req, res) => {
 
 module.exports = {
   registerDoctor,
+  listDoctors,
+  updateDoctorStatus,
 };

@@ -7,6 +7,8 @@ dotenv.config();
 const connectDB = require("./config/db");
 const doctorRoutes = require("./routes/doctorRoutes");
 const patientRoutes = require("./routes/patientRoutes");
+const adminRoutes = require("./routes/adminRoutes");
+const appointmentRoutes = require("./routes/appointmentRoutes");
 
 const app = express();
 
@@ -20,6 +22,8 @@ app.use(express.json());
 // Routes
 app.use("/api/doctors", doctorRoutes);
 app.use("/api/patients", patientRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/appointments", appointmentRoutes);
 
 // Test Route
 app.get("/", (req, res) => {

@@ -38,6 +38,12 @@ const doctorSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+
+    status: {
+      type: String,
+      enum: ["pending", "approved", "rejected", "suspended"],
+      default: "pending",
+    },
   },
   {
     timestamps: true,
