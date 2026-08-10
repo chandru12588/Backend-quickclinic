@@ -1,6 +1,21 @@
 const Patient = require("../models/Patient");
+const twilio = require("twilio");
 
-const otpStore = new Map();
+const OTP_RESEND_INTERVAL = 60 * 1000;
+const otpRequests = new Map();
+
+const getTwilioVerifyClient = () => {
+  const { TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_VERIFY_SERVICE_SID } = process.env;
+
+  if (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN || !TWILIO_VERIFY_SERVICE_SID) {
+    return null;
+  }
+
+  return {
+    client: twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN),
+    serviceSid: TWILIO_VERIFY_SERVICE_SID,
+  };
+};
 
 const listPatients = async (req, res) => {
   try {
@@ -17,11 +32,6 @@ const listPatients = async (req, res) => {
   }
 };
 
-const generateOtp = () =>
-  Math.floor(1000 + Math.random() * 9000).toString();
-
-const OTP_EXPIRY = 5 * 60 * 1000; // 5 minutes
-
 const sendOtp = async (req, res) => {
   try {
     const { mobile } = req.body;
@@ -33,17 +43,31 @@ const sendOtp = async (req, res) => {
       });
     }
 
-    const otp = generateOtp();
+    const verify = getTwilioVerifyClient();
+    if (!verify) {
+      return res.status(503).json({
+        success: false,
+        message: "SMS verification is not configured. Contact the clinic administrator.",
+      });
+    }
 
-    otpStore.set(mobile, {
-      otp,
-      createdAt: Date.now(),
-    });
+    const lastRequestedAt = otpRequests.get(mobile);
+    if (lastRequestedAt && Date.now() - lastRequestedAt < OTP_RESEND_INTERVAL) {
+      return res.status(429).json({
+        success: false,
+        message: "Please wait one minute before requesting another OTP.",
+      });
+    }
+
+    await verify.client.verify.v2
+      .services(verify.serviceSid)
+      .verifications.create({ to: `+91${mobile}`, channel: "sms" });
+
+    otpRequests.set(mobile, Date.now());
 
     return res.status(200).json({
       success: true,
-      message: "OTP generated successfully",
-      otp, // Demo OTP (Remove this in production)
+      message: "OTP sent successfully",
     });
   } catch (error) {
     console.error("Send OTP Error:", error);
@@ -66,40 +90,37 @@ const verifyOtp = async (req, res) => {
       });
     }
 
-    const storedOtp = otpStore.get(mobile);
-
-    if (!storedOtp) {
-      return res.status(400).json({
-        success: false,
-        message: "OTP not found. Please request a new OTP.",
-      });
+    if (!/^\d{10}$/.test(mobile) || !/^\d{4,10}$/.test(otp)) {
+      return res.status(400).json({ success: false, message: "Enter a valid mobile number and OTP." });
     }
 
-    if (Date.now() - storedOtp.createdAt > OTP_EXPIRY) {
-      otpStore.delete(mobile);
-
-      return res.status(400).json({
-        success: false,
-        message: "OTP has expired. Please request a new OTP.",
-      });
+    const verify = getTwilioVerifyClient();
+    if (!verify) {
+      return res.status(503).json({ success: false, message: "SMS verification is not configured." });
     }
 
-    if (storedOtp.otp !== otp) {
+    const verification = await verify.client.verify.v2
+      .services(verify.serviceSid)
+      .verificationChecks.create({ to: `+91${mobile}`, code: otp });
+
+    if (verification.status !== "approved") {
       return res.status(401).json({
         success: false,
         message: "Invalid OTP",
       });
     }
 
-    otpStore.delete(mobile);
+    otpRequests.delete(mobile);
+    const patient = await Patient.findOneAndUpdate(
+      { mobile },
+      { $setOnInsert: { mobile, name: "Patient User" }, $set: { status: "active" } },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    );
 
     return res.status(200).json({
       success: true,
       message: "OTP verified successfully",
-      patient: {
-        name: "Patient User",
-        mobile,
-      },
+      patient: { name: patient.name, mobile: patient.mobile },
     });
   } catch (error) {
     console.error("Verify OTP Error:", error);
